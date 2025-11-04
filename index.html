@@ -1,0 +1,1264 @@
+<!doctype html>
+<html lang="id">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CBT MTS Al-Ikhwan Klitih</title>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      height: 100%;
+      overflow-x: hidden;
+    }
+    html {
+      height: 100%;
+    }
+    .card-shadow {
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+    .radio-custom {
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border: 2px solid #3b82f6;
+      border-radius: 50%;
+      cursor: pointer;
+      position: relative;
+    }
+    .radio-custom:checked::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 12px;
+      height: 12px;
+      background: #3b82f6;
+      border-radius: 50%;
+    }
+    .question-number {
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s;
+    }
+    .question-number:hover {
+      transform: scale(1.1);
+    }
+    .question-unanswered {
+      background: #e5e7eb;
+      color: #374151;
+    }
+    .question-answered {
+      background: #10b981;
+      color: white;
+    }
+    .question-current {
+      background: #3b82f6;
+      color: white;
+    }
+    .question-doubt {
+      background: #f59e0b;
+      color: white;
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body>
+  <div id="app"></div>
+  <script>
+    const defaultConfig = {
+      school_name: "MTS Al-Ikhwan Klitih",
+      test_title: "Latihan Soal LES MATEMATIKA",
+      subject_title: "SOAL ALJABAR",
+      welcome_text: "Selamat Datang",
+      test_duration: "60",
+      background_color: "#1e40af",
+      surface_color: "#ffffff",
+      text_color: "#1f2937",
+      primary_action_color: "#3b82f6",
+      secondary_action_color: "#6b7280"
+    };
+
+    let config = { ...defaultConfig };
+    let currentUser = null;
+    let currentSession = null;
+    let currentView = 'login';
+    let currentQuestionIndex = 0;
+    let currentStage = 1;
+    let timeRemaining = 90 * 60;
+    let timerInterval = null;
+    let showQuestionList = false;
+    let allSessions = [];
+
+    // Data SDK handler
+    const dataHandler = {
+      onDataChanged(data) {
+        allSessions = data;
+      }
+    };
+
+    // Login system: Username = Nama, Password = Kelas
+    function validateLogin(username, password) {
+      if (!username.trim() || !password.trim()) {
+        return null;
+      }
+      
+      // Check for admin login
+      if (username.trim() === "admin123" && password.trim() === "admin123") {
+        return {
+          username: "admin123",
+          password: "admin123",
+          name: "Administrator",
+          gender: "Admin",
+          nisn: "ADMIN001",
+          school: "MTS Al-Ikhwan Klitih",
+          class: "Admin",
+          isAdmin: true
+        };
+      }
+      
+      // Generate NISN based on name
+      const nisn = "00" + username.replace(/\s/g, '').substring(0, 8).padEnd(8, '0');
+      
+      return {
+        username: username.trim(),
+        password: password.trim(),
+        name: username.trim(),
+        gender: "Laki-laki", // Default gender
+        nisn: nisn,
+        school: "MTS Al-Ikhwan Klitih",
+        class: password.trim(),
+        isAdmin: false
+      };
+    }
+
+    const questionBank = {
+      multipleChoice: [
+        { question: "Hasil dari 3x + 5x adalah...", options: ["8x", "8x²", "15x", "2x", "3x"], answer: 0 },
+        { question: "Jika 2x = 10, maka nilai x adalah...", options: ["3", "4", "5", "6", "7"], answer: 2 },
+        { question: "Bentuk sederhana dari 4a + 3a - 2a adalah...", options: ["5a", "6a", "7a", "9a", "a"], answer: 0 },
+        { question: "Hasil dari (x + 3)(x + 2) adalah...", options: ["x² + 5x + 6", "x² + 6x + 5", "x² + 4x + 6", "x² + 5x + 5", "x² + 6x + 6"], answer: 0 },
+        { question: "Jika x = 3, maka nilai dari 2x² + 3x adalah...", options: ["21", "24", "27", "30", "33"], answer: 2 },
+        { question: "Faktor dari x² + 5x + 6 adalah...", options: ["(x+2)(x+3)", "(x+1)(x+6)", "(x+2)(x+4)", "(x+3)(x+3)", "(x+1)(x+5)"], answer: 0 },
+        { question: "Hasil dari 5x - 3x + 2x adalah...", options: ["4x", "5x", "6x", "7x", "10x"], answer: 0 },
+        { question: "Jika 3x + 5 = 20, maka x adalah...", options: ["3", "4", "5", "6", "7"], answer: 2 },
+        { question: "Bentuk sederhana dari 2(x + 3) adalah...", options: ["2x + 3", "2x + 6", "x + 6", "2x + 5", "x + 3"], answer: 1 },
+        { question: "Hasil dari x² - 4 jika x = 3 adalah...", options: ["5", "6", "7", "8", "9"], answer: 0 },
+        { question: "Koefisien dari 5x² adalah...", options: ["2", "5", "x", "5x", "x²"], answer: 1 },
+        { question: "Jika y = 2x dan x = 4, maka y adalah...", options: ["6", "8", "10", "12", "14"], answer: 1 },
+        { question: "Hasil dari (2x)² adalah...", options: ["2x²", "4x", "4x²", "2x", "x²"], answer: 2 },
+        { question: "Bentuk faktor dari x² - 9 adalah...", options: ["(x-3)(x-3)", "(x+3)(x+3)", "(x-3)(x+3)", "(x-9)(x+1)", "(x-1)(x+9)"], answer: 2 },
+        { question: "Jika 4x = 2x + 10, maka x adalah...", options: ["3", "4", "5", "6", "7"], answer: 2 },
+        { question: "Hasil dari 3x × 2x adalah...", options: ["5x", "6x", "5x²", "6x²", "6x³"], answer: 3 },
+        { question: "Nilai dari x jika x/2 = 5 adalah...", options: ["5", "7", "10", "12", "15"], answer: 2 },
+        { question: "Bentuk sederhana dari 3(2x - 1) adalah...", options: ["6x - 1", "6x - 3", "5x - 3", "6x + 3", "5x - 1"], answer: 1 },
+        { question: "Jika x + y = 10 dan x = 6, maka y adalah...", options: ["2", "3", "4", "5", "6"], answer: 2 },
+        { question: "Hasil dari (x + 1)² adalah...", options: ["x² + 1", "x² + 2x + 1", "x² + x + 1", "x² + 2", "x² + 2x"], answer: 1 },
+        { question: "Suku sejenis dari 3x adalah...", options: ["3y", "5x", "3x²", "x³", "3"], answer: 1 },
+        { question: "Hasil dari 10x ÷ 2 adalah...", options: ["5x", "8x", "12x", "20x", "5"], answer: 0 },
+        { question: "Jika 2x - 3 = 7, maka x adalah...", options: ["3", "4", "5", "6", "7"], answer: 2 },
+        { question: "Bentuk ekspansi dari (x - 2)(x + 2) adalah...", options: ["x² - 4", "x² + 4", "x² - 2", "x² + 2", "x² - 2x + 4"], answer: 0 },
+        { question: "Nilai x dari persamaan 5x = 25 adalah...", options: ["3", "4", "5", "6", "7"], answer: 2 }
+      ],
+      complexMultipleChoice: [
+        { question: "Manakah pernyataan yang benar tentang aljabar? (Pilih semua yang benar)", options: ["Variabel dilambangkan dengan huruf", "2x + 3x = 5x", "x × x = 2x", "(a+b)² = a² + b²"], correctAnswers: [0, 1] },
+        { question: "Operasi berikut yang menghasilkan 6x adalah... (Pilih semua yang benar)", options: ["3x + 3x", "2x × 3", "12x ÷ 2", "9x - 3x"], correctAnswers: [0, 2, 3] },
+        { question: "Bentuk faktorisasi yang benar adalah... (Pilih semua yang benar)", options: ["x² + 4x + 4 = (x+2)²", "x² - 9 = (x-3)(x+3)", "x² + 5x = x(x+5)", "x² - 4x + 4 = (x-2)²"], correctAnswers: [0, 1, 2, 3] },
+        { question: "Sifat distributif berlaku pada... (Pilih semua yang benar)", options: ["a(b + c) = ab + ac", "a + (b × c) = (a+b) × (a+c)", "(a+b)c = ac + bc", "a(b - c) = ab - ac"], correctAnswers: [0, 2, 3] },
+        { question: "Persamaan linear satu variabel adalah... (Pilih semua yang benar)", options: ["2x + 5 = 11", "x² + 3x = 10", "3x - 7 = 2", "x/2 + 1 = 5"], correctAnswers: [0, 2, 3] },
+        { question: "Koefisien dalam bentuk aljabar berikut adalah... (Pilih semua yang benar)", options: ["Dalam 5x, koefisiennya 5", "Dalam -3y, koefisiennya -3", "Dalam x², koefisiennya 2", "Dalam 7ab, koefisiennya 7"], correctAnswers: [0, 1, 3] },
+        { question: "Operasi yang menghasilkan x² adalah... (Pilih semua yang benar)", options: ["x × x", "2x ÷ 2", "x⁴ ÷ x²", "(x)²"], correctAnswers: [0, 2, 3] },
+        { question: "Suku sejenis dengan 4xy adalah... (Pilih semua yang benar)", options: ["-2xy", "4x", "7xy", "xy"], correctAnswers: [0, 2, 3] },
+        { question: "Bentuk sederhana yang benar adalah... (Pilih semua yang benar)", options: ["3x + 2x = 5x", "4y - y = 3y", "2a × 3a = 6a²", "5b ÷ b = 5"], correctAnswers: [0, 1, 2, 3] },
+        { question: "Pernyataan benar tentang eksponen adalah... (Pilih semua yang benar)", options: ["x² × x³ = x⁵", "x⁴ ÷ x² = x²", "(x²)³ = x⁶", "x⁰ = 1"], correctAnswers: [0, 1, 2, 3] }
+      ],
+      matching: [
+        { question: "Pasangkan bentuk aljabar dengan hasil sederhananya", pairs: [
+          { left: "2x + 3x", right: "5x" },
+          { left: "4y - y", right: "3y" },
+          { left: "x × 3x", right: "3x²" },
+          { left: "6a ÷ 2", right: "3a" }
+        ]},
+        { question: "Pasangkan persamaan dengan solusinya", pairs: [
+          { left: "2x = 10", right: "x = 5" },
+          { left: "x + 3 = 8", right: "x = 5" },
+          { left: "3x = 15", right: "x = 5" },
+          { left: "x - 2 = 3", right: "x = 5" }
+        ]},
+        { question: "Pasangkan bentuk faktor dengan bentuk ekspansinya", pairs: [
+          { left: "(x+2)(x+3)", right: "x² + 5x + 6" },
+          { left: "(x-1)(x+1)", right: "x² - 1" },
+          { left: "(x+4)²", right: "x² + 8x + 16" },
+          { left: "(x-3)²", right: "x² - 6x + 9" }
+        ]},
+        { question: "Pasangkan istilah dengan definisinya", pairs: [
+          { left: "Variabel", right: "Simbol huruf dalam aljabar" },
+          { left: "Koefisien", right: "Angka pengali variabel" },
+          { left: "Konstanta", right: "Bilangan tetap" },
+          { left: "Suku", right: "Bagian dari bentuk aljabar" }
+        ]},
+        { question: "Pasangkan operasi dengan hasilnya", pairs: [
+          { left: "5x + 2x", right: "7x" },
+          { left: "8y - 3y", right: "5y" },
+          { left: "2a × 4", right: "8a" },
+          { left: "12b ÷ 3", right: "4b" }
+        ]}
+      ],
+      shortAnswer: [
+        { question: "Jika 3x + 7 = 22, berapakah nilai x?", answer: "5" },
+        { question: "Sederhanakan: 5a + 3a - 2a", answer: "6a" },
+        { question: "Berapakah hasil dari (x+3)(x-3)?", answer: "x²-9" },
+        { question: "Jika x = 4, berapakah nilai dari 2x² - 3x?", answer: "20" },
+        { question: "Faktorkan: x² + 7x + 12", answer: "(x+3)(x+4)" }
+      ],
+      survey: [
+        { question: "Saya merasa nyaman belajar matematika di kelas" },
+        { question: "Guru menjelaskan materi dengan jelas dan mudah dipahami" },
+        { question: "Saya memiliki waktu yang cukup untuk mengerjakan tugas" },
+        { question: "Fasilitas belajar di sekolah mendukung pembelajaran" },
+        { question: "Saya mendapat bantuan ketika mengalami kesulitan belajar" },
+        { question: "Suasana kelas kondusif untuk belajar" },
+        { question: "Materi yang diajarkan sesuai dengan kemampuan saya" },
+        { question: "Saya termotivasi untuk belajar matematika" },
+        { question: "Metode pembelajaran yang digunakan menarik" },
+        { question: "Saya merasa puas dengan proses pembelajaran" }
+      ]
+    };
+
+    let userQuestions = {
+      stage1: [],
+      stage2: []
+    };
+
+    let userAnswers = {};
+    let doubtQuestions = new Set();
+
+    function shuffleArray(array) {
+      const newArray = [...array];
+      for (let i = newArray.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+      }
+      return newArray;
+    }
+
+    function generateUserQuestions() {
+      const mc = shuffleArray(questionBank.multipleChoice).slice(0, 20);
+      const cmc = shuffleArray(questionBank.complexMultipleChoice);
+      const match = shuffleArray(questionBank.matching);
+      const sa = shuffleArray(questionBank.shortAnswer);
+      const survey = questionBank.survey;
+
+      userQuestions.stage1 = [
+        ...mc.map(q => ({ ...q, type: 'multiple' })),
+        ...cmc.map(q => ({ ...q, type: 'complex' })),
+        ...match.map(q => ({ ...q, type: 'matching' })),
+        ...sa.map(q => ({ ...q, type: 'short' }))
+      ];
+
+      userQuestions.stage2 = survey.map(q => ({ ...q, type: 'survey' }));
+    }
+
+    function formatTime(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    function startTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timeRemaining--;
+        if (timeRemaining <= 0) {
+          clearInterval(timerInterval);
+          submitTest();
+        }
+        renderApp();
+      }, 1000);
+    }
+
+    async function submitTest() {
+      clearInterval(timerInterval);
+      
+      // Calculate score
+      let correctAnswers = 0;
+      let totalQuestions = userQuestions.stage1.length;
+      
+      userQuestions.stage1.forEach((question, index) => {
+        const userAnswer = userAnswers['1-' + index];
+        if (question.type === 'multiple' || question.type === 'survey') {
+          if (userAnswer === question.answer) correctAnswers++;
+        } else if (question.type === 'complex') {
+          if (userAnswer && Array.isArray(userAnswer) && 
+              userAnswer.length === question.correctAnswers.length &&
+              userAnswer.every(ans => question.correctAnswers.includes(ans))) {
+            correctAnswers++;
+          }
+        } else if (question.type === 'short') {
+          if (userAnswer && userAnswer.toLowerCase().trim() === question.answer.toLowerCase().trim()) {
+            correctAnswers++;
+          }
+        } else if (question.type === 'matching') {
+          if (userAnswer && Array.isArray(userAnswer) && 
+              userAnswer.every((ans, idx) => ans === idx)) {
+            correctAnswers++;
+          }
+        }
+      });
+
+      const score = Math.round((correctAnswers / totalQuestions) * 100);
+
+      // Save session data
+      const sessionData = {
+        user_id: currentUser.username + '_' + Date.now(),
+        username: currentUser.name,
+        class: currentUser.class,
+        current_stage: currentStage.toString(),
+        answers: JSON.stringify(userAnswers),
+        ragu_ragu: JSON.stringify([...doubtQuestions]),
+        start_time: Date.now() - (parseInt(config.test_duration) * 60 - timeRemaining) * 1000,
+        end_time: Date.now(),
+        completed: true,
+        score: score
+      };
+
+      const result = await window.dataSdk.create(sessionData);
+      if (result.isOk) {
+        currentView = 'result';
+        renderApp();
+      }
+    }
+
+    function renderLogin() {
+      return `
+        <div class="min-h-full flex items-center justify-center p-4" style="background: linear-gradient(135deg, ${config.background_color} 0%, #1e3a8a 100%);">
+          <div class="w-full max-w-md">
+            <div class="text-center mb-8">
+              <img src="https://iili.io/KQLmjO7.png" alt="Logo" class="h-24 mx-auto mb-4" onerror="this.style.display='none'">
+              <h1 class="text-3xl font-bold mb-2" style="color: ${config.surface_color};">${config.school_name}</h1>
+              <p class="text-lg" style="color: ${config.surface_color}; opacity: 0.9;">${config.test_title}</p>
+            </div>
+            
+            <div class="card-shadow rounded-lg p-8" style="background: ${config.surface_color};">
+              <h2 class="text-2xl font-bold text-center mb-6" style="color: ${config.text_color};">${config.welcome_text}</h2>
+              
+              <form id="loginForm" class="space-y-4">
+                <div>
+                  <label class="block text-sm font-medium mb-2" style="color: ${config.text_color};">Username (Nama Lengkap)</label>
+                  <div class="relative">
+                    <span class="absolute left-3 top-3 text-gray-400">👤</span>
+                    <input type="text" id="username" class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2" style="focus:ring-color: ${config.primary_action_color};" placeholder="Masukkan nama lengkap Anda">
+                  </div>
+                </div>
+                
+                <div>
+                  <label class="block text-sm font-medium mb-2" style="color: ${config.text_color};">Password (Kelas)</label>
+                  <div class="relative">
+                    <span class="absolute left-3 top-3 text-gray-400">🏫</span>
+                    <input type="text" id="password" class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2" style="focus:ring-color: ${config.primary_action_color};" placeholder="Masukkan kelas Anda (contoh: 7A, 8B, 9C)">
+                  </div>
+                </div>
+                
+                <div id="errorMessage" class="text-red-600 text-sm text-center hidden"></div>
+                
+                <button type="submit" class="w-full py-3 rounded-lg font-semibold text-white transition-all hover:opacity-90" style="background: ${config.primary_action_color};">
+                  Login
+                </button>
+              </form>
+              
+              <div class="mt-6 p-4 bg-blue-50 rounded-lg">
+                <p class="text-sm text-blue-800 text-center">
+                  <strong>Petunjuk Login:</strong><br>
+                  Username: Masukkan nama lengkap Anda<br>
+                  Password: Masukkan kelas Anda (contoh: 7A, 8B, 9C)
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderConfirmation() {
+      return `
+        <div class="min-h-full p-4" style="background: linear-gradient(135deg, ${config.background_color} 0%, #1e3a8a 100%);">
+          <div class="max-w-6xl mx-auto">
+            <div class="flex justify-between items-center mb-8">
+              <div class="flex items-center gap-4">
+                <img src="https://iili.io/KQLmjO7.png" alt="Logo" class="h-16" onerror="this.style.display='none'">
+                <h1 class="text-2xl font-bold" style="color: ${config.surface_color};">${config.test_title}</h1>
+              </div>
+              <div class="text-right" style="color: ${config.surface_color};">
+                <p class="font-semibold">${currentUser.name}</p>
+                <p class="text-sm">Kelas: ${currentUser.class}</p>
+              </div>
+            </div>
+            
+            <div class="grid md:grid-cols-2 gap-6">
+              <div class="card-shadow rounded-lg p-6" style="background: ${config.surface_color};">
+                <h2 class="text-xl font-bold mb-4" style="color: ${config.text_color};">Informasi Token</h2>
+                <p class="mb-4" style="color: ${config.text_color};">Silakan konfirmasi data Anda sebelum memulai ujian. Pastikan semua informasi sudah benar.</p>
+              </div>
+              
+              <div class="card-shadow rounded-lg p-6" style="background: ${config.surface_color};">
+                <h2 class="text-xl font-bold mb-4" style="color: ${config.text_color};">Konfirmasi Data Peserta</h2>
+                
+                <div class="space-y-4">
+                  <div>
+                    <label class="block text-sm font-medium mb-1" style="color: ${config.text_color};">Nama Lengkap</label>
+                    <input type="text" value="${currentUser.name}" readonly class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50">
+                  </div>
+                  
+                  <div>
+                    <label class="block text-sm font-medium mb-1" style="color: ${config.text_color};">Kelas</label>
+                    <input type="text" value="${currentUser.class}" readonly class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50">
+                  </div>
+                  
+                  <div>
+                    <label class="block text-sm font-medium mb-1" style="color: ${config.text_color};">NISN</label>
+                    <input type="text" value="${currentUser.nisn}" readonly class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50">
+                  </div>
+                  
+                  <div>
+                    <label class="block text-sm font-medium mb-1" style="color: ${config.text_color};">Asal Sekolah</label>
+                    <input type="text" value="${currentUser.school}" readonly class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50">
+                  </div>
+                  
+                  <button id="confirmBtn" class="w-full py-3 rounded-lg font-semibold text-white transition-all hover:opacity-90" style="background: ${config.primary_action_color};">
+                    Submit
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTestInfo() {
+      return `
+        <div class="min-h-full flex items-center justify-center p-4" style="background: linear-gradient(135deg, ${config.background_color} 0%, #1e3a8a 100%);">
+          <div class="max-w-2xl w-full">
+            <div class="flex justify-between items-center mb-8">
+              <div class="flex items-center gap-4">
+                <img src="https://iili.io/KQLmjO7.png" alt="Logo" class="h-16" onerror="this.style.display='none'">
+                <h1 class="text-2xl font-bold" style="color: ${config.surface_color};">${config.test_title}</h1>
+              </div>
+              <div class="text-right" style="color: ${config.surface_color};">
+                <p class="font-semibold">${currentUser.name}</p>
+                <p class="text-sm">Kelas: ${currentUser.class}</p>
+              </div>
+            </div>
+            
+            <div class="card-shadow rounded-lg p-8 text-center" style="background: ${config.surface_color};">
+              <div class="mb-8">
+                <img src="https://iili.io/KQLmjO7.png" alt="Logo" class="h-32 mx-auto opacity-10" onerror="this.style.display='none'">
+              </div>
+              
+              <h2 class="text-2xl font-bold mb-6" style="color: ${config.text_color};">Konfirmasi Tes</h2>
+              
+              <div class="space-y-4 mb-8 text-left">
+                <div class="flex justify-between py-2 border-b">
+                  <span class="font-semibold" style="color: ${config.text_color};">Nama Tes:</span>
+                  <span style="color: ${config.text_color};">${config.subject_title}</span>
+                </div>
+                <div class="flex justify-between py-2 border-b">
+                  <span class="font-semibold" style="color: ${config.text_color};">Jenis Tes:</span>
+                  <span style="color: ${config.text_color};">Ujian Aljabar</span>
+                </div>
+                <div class="flex justify-between py-2 border-b">
+                  <span class="font-semibold" style="color: ${config.text_color};">Waktu:</span>
+                  <span style="color: ${config.text_color};">${new Date().toLocaleString('id-ID')}</span>
+                </div>
+                <div class="flex justify-between py-2 border-b">
+                  <span class="font-semibold" style="color: ${config.text_color};">Alokasi Waktu:</span>
+                  <span style="color: ${config.text_color};">${config.test_duration} Menit</span>
+                </div>
+              </div>
+              
+              <button id="startBtn" class="px-12 py-4 rounded-lg font-bold text-white text-lg transition-all hover:opacity-90" style="background: ${config.primary_action_color};">
+                MULAI
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStageConfirmation(stageNum) {
+      const stageInfo = stageNum === 2 ? {
+        title: "Stage 2: Survey Lingkungan Belajar",
+        description: "Anda akan mengerjakan 10 soal survey tentang lingkungan belajar Anda.",
+        duration: "10 menit"
+      } : {
+        title: "Stage 1: Soal Aljabar",
+        description: "Anda akan mengerjakan 40 soal tentang materi Aljabar.",
+        duration: `${config.test_duration} menit`
+      };
+
+      return `
+        <div class="min-h-full flex items-center justify-center p-4" style="background: linear-gradient(135deg, ${config.background_color} 0%, #1e3a8a 100%);">
+          <div class="max-w-2xl w-full card-shadow rounded-lg p-8 text-center" style="background: ${config.surface_color};">
+            <h2 class="text-3xl font-bold mb-4" style="color: ${config.text_color};">${stageInfo.title}</h2>
+            <p class="text-lg mb-6" style="color: ${config.text_color};">${stageInfo.description}</p>
+            <p class="text-md mb-8" style="color: ${config.secondary_action_color};">Durasi: ${stageInfo.duration}</p>
+            <button id="startStageBtn" class="px-12 py-4 rounded-lg font-bold text-white text-lg transition-all hover:opacity-90" style="background: ${config.primary_action_color};">
+              Mulai ${stageInfo.title}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderQuestion() {
+      const questions = currentStage === 1 ? userQuestions.stage1 : userQuestions.stage2;
+      const question = questions[currentQuestionIndex];
+      
+      let questionContent = '';
+      
+      if (question.type === 'multiple') {
+        questionContent = `
+          <div class="mb-6">
+            <p class="text-lg font-semibold mb-4" style="color: ${config.text_color};">${question.question}</p>
+            <div class="space-y-3">
+              ${question.options.map((opt, idx) => `
+                <label class="flex items-center gap-3 p-3 border rounded-lg cursor-pointer hover:bg-gray-50 transition-all">
+                  <input type="radio" name="answer" value="${idx}" class="radio-custom" ${userAnswers[currentStage + '-' + currentQuestionIndex] === idx ? 'checked' : ''}>
+                  <span style="color: ${config.text_color};">${String.fromCharCode(65 + idx)}. ${opt}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (question.type === 'complex') {
+        questionContent = `
+          <div class="mb-6">
+            <p class="text-lg font-semibold mb-4" style="color: ${config.text_color};">${question.question}</p>
+            <div class="space-y-3">
+              ${question.options.map((opt, idx) => `
+                <label class="flex items-center gap-3 p-3 border rounded-lg cursor-pointer hover:bg-gray-50 transition-all">
+                  <input type="checkbox" name="answer" value="${idx}" class="w-5 h-5" ${(userAnswers[currentStage + '-' + currentQuestionIndex] || []).includes(idx) ? 'checked' : ''}>
+                  <span style="color: ${config.text_color};">${String.fromCharCode(65 + idx)}. ${opt}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (question.type === 'matching') {
+        questionContent = `
+          <div class="mb-6">
+            <p class="text-lg font-semibold mb-4" style="color: ${config.text_color};">${question.question}</p>
+            <div class="space-y-4">
+              ${question.pairs.map((pair, idx) => `
+                <div class="grid grid-cols-2 gap-4 items-center">
+                  <div class="p-3 border rounded-lg" style="background: #f3f4f6; color: ${config.text_color};">${pair.left}</div>
+                  <select class="p-3 border rounded-lg matching-select" data-index="${idx}">
+                    <option value="">Pilih jawaban...</option>
+                    ${question.pairs.map((p, i) => `
+                      <option value="${i}" ${(userAnswers[currentStage + '-' + currentQuestionIndex] || [])[idx] === i ? 'selected' : ''}>${p.right}</option>
+                    `).join('')}
+                  </select>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (question.type === 'short') {
+        questionContent = `
+          <div class="mb-6">
+            <p class="text-lg font-semibold mb-4" style="color: ${config.text_color};">${question.question}</p>
+            <input type="text" id="shortAnswer" class="w-full p-3 border rounded-lg" placeholder="Tulis jawaban Anda..." value="${userAnswers[currentStage + '-' + currentQuestionIndex] || ''}">
+          </div>
+        `;
+      } else if (question.type === 'survey') {
+        questionContent = `
+          <div class="mb-6">
+            <p class="text-lg font-semibold mb-4" style="color: ${config.text_color};">${question.question}</p>
+            <div class="space-y-3">
+              ${['Tidak Setuju', 'Kurang Setuju', 'Setuju', 'Sangat Setuju'].map((opt, idx) => `
+                <label class="flex items-center gap-3 p-3 border rounded-lg cursor-pointer hover:bg-gray-50 transition-all">
+                  <input type="radio" name="answer" value="${idx}" class="radio-custom" ${userAnswers[currentStage + '-' + currentQuestionIndex] === idx ? 'checked' : ''}>
+                  <span style="color: ${config.text_color};">${opt}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="min-h-full" style="background: linear-gradient(135deg, ${config.background_color} 0%, #1e3a8a 100%);">
+          <div class="p-4">
+            <div class="flex justify-between items-center mb-4">
+              <div class="flex items-center gap-4">
+                <img src="https://iili.io/KQLmjO7.png" alt="Logo" class="h-12" onerror="this.style.display='none'">
+                <h1 class="text-xl font-bold" style="color: ${config.surface_color};">${config.subject_title}</h1>
+              </div>
+              <div class="flex items-center gap-4">
+                <div class="px-4 py-2 rounded-lg font-bold text-white" style="background: #dc2626;">
+                  ⏱️ ${formatTime(timeRemaining)}
+                </div>
+                <button id="questionListBtn" class="px-4 py-2 rounded-lg font-semibold text-white transition-all hover:opacity-90" style="background: ${config.primary_action_color};">
+                  Daftar Soal
+                </button>
+                <div class="text-right" style="color: ${config.surface_color};">
+                  <p class="font-semibold">${currentUser.name}</p>
+                  <p class="text-sm">Kelas: ${currentUser.class}</p>
+                </div>
+              </div>
+            </div>
+            
+            ${showQuestionList ? `
+              <div class="card-shadow rounded-lg p-6 mb-4" style="background: ${config.surface_color};">
+                <div class="flex justify-between items-center mb-4">
+                  <h3 class="text-lg font-bold" style="color: ${config.text_color};">Daftar Soal - Stage ${currentStage}</h3>
+                  <button id="closeListBtn" class="text-2xl" style="color: ${config.secondary_action_color};">✕</button>
+                </div>
+                <div class="grid grid-cols-10 gap-2">
+                  ${questions.map((_, idx) => {
+                    const key = currentStage + '-' + idx;
+                    const isAnswered = userAnswers[key] !== undefined;
+                    const isCurrent = idx === currentQuestionIndex;
+                    const isDoubt = doubtQuestions.has(key);
+                    let className = 'question-unanswered';
+                    if (isCurrent) className = 'question-current';
+                    else if (isDoubt) className = 'question-doubt';
+                    else if (isAnswered) className = 'question-answered';
+                    return `<div class="question-number ${className}" data-index="${idx}">${idx + 1}</div>`;
+                  }).join('')}
+                </div>
+              </div>
+            ` : ''}
+            
+            <div class="card-shadow rounded-lg p-6" style="background: ${config.surface_color};">
+              <div class="mb-4">
+                <span class="inline-block px-4 py-2 rounded-lg font-semibold text-white" style="background: ${config.primary_action_color};">
+                  Soal ${currentQuestionIndex + 1} dari ${questions.length}
+                </span>
+              </div>
+              
+              ${questionContent}
+              
+              <div class="flex justify-between items-center mt-6">
+                <button id="prevBtn" class="px-6 py-2 rounded-lg font-semibold text-white transition-all hover:opacity-90 ${currentQuestionIndex === 0 ? 'opacity-50 cursor-not-allowed' : ''}" style="background: ${config.secondary_action_color};" ${currentQuestionIndex === 0 ? 'disabled' : ''}>
+                  ← Soal Sebelumnya
+                </button>
+                
+                <button id="doubtBtn" class="px-6 py-2 rounded-lg font-semibold text-white transition-all hover:opacity-90" style="background: #f59e0b;">
+                  Ragu-Ragu
+                </button>
+                
+                ${currentQuestionIndex === questions.length - 1 ? `
+                  <button id="finishBtn" class="px-6 py-2 rounded-lg font-semibold text-white transition-all hover:opacity-90" style="background: #10b981;">
+                    Selesai →
+                  </button>
+                ` : `
+                  <button id="nextBtn" class="px-6 py-2 rounded-lg font-semibold text-white transition-all hover:opacity-90" style="background: ${config.primary_action_color};">
+                    Soal Selanjutnya →
+                  </button>
+                `}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminDashboard() {
+      const completedSessions = allSessions.filter(session => session.completed);
+      
+      return `
+        <div class="min-h-full p-4" style="background: linear-gradient(135deg, ${config.background_color} 0%, #1e3a8a 100%);">
+          <div class="max-w-7xl mx-auto">
+            <div class="flex justify-between items-center mb-8">
+              <div class="flex items-center gap-4">
+                <img src="https://iili.io/KQLmjO7.png" alt="Logo" class="h-16" onerror="this.style.display='none'">
+                <div>
+                  <h1 class="text-2xl font-bold" style="color: ${config.surface_color};">Dashboard Admin</h1>
+                  <p class="text-sm" style="color: ${config.surface_color}; opacity: 0.8;">${config.school_name}</p>
+                </div>
+              </div>
+              <div class="text-right" style="color: ${config.surface_color};">
+                <p class="font-semibold">${currentUser.name}</p>
+                <button id="logoutBtn" class="text-sm underline hover:opacity-80">Logout</button>
+              </div>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+              <div class="card-shadow rounded-lg p-6 text-center" style="background: ${config.surface_color};">
+                <div class="text-3xl font-bold mb-2" style="color: ${config.primary_action_color};">${completedSessions.length}</div>
+                <p class="text-sm" style="color: ${config.text_color};">Total Peserta</p>
+              </div>
+              <div class="card-shadow rounded-lg p-6 text-center" style="background: ${config.surface_color};">
+                <div class="text-3xl font-bold mb-2" style="color: #10b981;">${completedSessions.length > 0 ? Math.round(completedSessions.reduce((sum, s) => sum + s.score, 0) / completedSessions.length) : 0}</div>
+                <p class="text-sm" style="color: ${config.text_color};">Rata-rata Nilai</p>
+              </div>
+              <div class="card-shadow rounded-lg p-6 text-center" style="background: ${config.surface_color};">
+                <div class="text-3xl font-bold mb-2" style="color: #f59e0b;">${completedSessions.filter(s => s.score >= 75).length}</div>
+                <p class="text-sm" style="color: ${config.text_color};">Lulus (≥75)</p>
+              </div>
+            </div>
+            
+            <div class="card-shadow rounded-lg p-6" style="background: ${config.surface_color};">
+              <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold" style="color: ${config.text_color};">Rekap Hasil Ujian</h2>
+                <button id="downloadBtn" class="px-4 py-2 rounded-lg font-semibold text-white transition-all hover:opacity-90" style="background: #10b981;">
+                  📊 Download Excel
+                </button>
+              </div>
+              
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                  <thead>
+                    <tr class="border-b-2" style="border-color: ${config.primary_action_color};">
+                      <th class="text-left py-3 px-2" style="color: ${config.text_color};">No</th>
+                      <th class="text-left py-3 px-2" style="color: ${config.text_color};">Nama</th>
+                      <th class="text-left py-3 px-2" style="color: ${config.text_color};">Kelas</th>
+                      <th class="text-left py-3 px-2" style="color: ${config.text_color};">Nilai</th>
+                      <th class="text-left py-3 px-2" style="color: ${config.text_color};">Benar</th>
+                      <th class="text-left py-3 px-2" style="color: ${config.text_color};">Salah</th>
+                      <th class="text-left py-3 px-2" style="color: ${config.text_color};">Waktu</th>
+                      <th class="text-left py-3 px-2" style="color: ${config.text_color};">Status</th>
+                      <th class="text-left py-3 px-2" style="color: ${config.text_color};">Detail</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${completedSessions.map((session, index) => {
+                      const answers = JSON.parse(session.answers || '{}');
+                      const correctCount = calculateCorrectAnswers(answers);
+                      const totalQuestions = 40; // Stage 1 questions only for scoring
+                      const wrongCount = totalQuestions - correctCount;
+                      const duration = Math.round((session.end_time - session.start_time) / 60000);
+                      const status = session.score >= 75 ? 'Lulus' : 'Tidak Lulus';
+                      const statusColor = session.score >= 75 ? '#10b981' : '#ef4444';
+                      
+                      return `
+                        <tr class="border-b hover:bg-gray-50">
+                          <td class="py-3 px-2" style="color: ${config.text_color};">${index + 1}</td>
+                          <td class="py-3 px-2" style="color: ${config.text_color};">${session.username}</td>
+                          <td class="py-3 px-2" style="color: ${config.text_color};">${session.class}</td>
+                          <td class="py-3 px-2 font-bold" style="color: ${session.score >= 75 ? '#10b981' : '#ef4444'};">${session.score}</td>
+                          <td class="py-3 px-2" style="color: #10b981;">${correctCount}</td>
+                          <td class="py-3 px-2" style="color: #ef4444;">${wrongCount}</td>
+                          <td class="py-3 px-2" style="color: ${config.text_color};">${duration} menit</td>
+                          <td class="py-3 px-2 font-semibold" style="color: ${statusColor};">${status}</td>
+                          <td class="py-3 px-2">
+                            <button class="detail-btn px-3 py-1 rounded text-white text-xs hover:opacity-80" style="background: ${config.primary_action_color};" data-session='${JSON.stringify(session)}'>
+                              Lihat Detail
+                            </button>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+                
+                ${completedSessions.length === 0 ? `
+                  <div class="text-center py-8" style="color: ${config.secondary_action_color};">
+                    <p>Belum ada data hasil ujian</p>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function calculateCorrectAnswers(userAnswers) {
+      let correctCount = 0;
+      
+      userQuestions.stage1.forEach((question, index) => {
+        const userAnswer = userAnswers['1-' + index];
+        if (question.type === 'multiple') {
+          if (userAnswer === question.answer) correctCount++;
+        } else if (question.type === 'complex') {
+          if (userAnswer && Array.isArray(userAnswer) && 
+              userAnswer.length === question.correctAnswers.length &&
+              userAnswer.every(ans => question.correctAnswers.includes(ans))) {
+            correctCount++;
+          }
+        } else if (question.type === 'short') {
+          if (userAnswer && userAnswer.toLowerCase().trim() === question.answer.toLowerCase().trim()) {
+            correctCount++;
+          }
+        } else if (question.type === 'matching') {
+          if (userAnswer && Array.isArray(userAnswer) && 
+              userAnswer.every((ans, idx) => ans === idx)) {
+            correctCount++;
+          }
+        }
+      });
+      
+      return correctCount;
+    }
+
+    function renderStudentDetail(session) {
+      const answers = JSON.parse(session.answers || '{}');
+      const correctCount = calculateCorrectAnswers(answers);
+      const totalQuestions = userQuestions.stage1.length;
+      
+      return `
+        <div class="min-h-full p-4" style="background: linear-gradient(135deg, ${config.background_color} 0%, #1e3a8a 100%);">
+          <div class="max-w-6xl mx-auto">
+            <div class="flex justify-between items-center mb-6">
+              <div class="flex items-center gap-4">
+                <button id="backBtn" class="px-4 py-2 rounded-lg font-semibold text-white transition-all hover:opacity-90" style="background: ${config.secondary_action_color};">
+                  ← Kembali
+                </button>
+                <h1 class="text-2xl font-bold" style="color: ${config.surface_color};">Detail Jawaban - ${session.username}</h1>
+              </div>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+              <div class="card-shadow rounded-lg p-4 text-center" style="background: ${config.surface_color};">
+                <div class="text-2xl font-bold mb-1" style="color: ${config.primary_action_color};">${session.score}</div>
+                <p class="text-xs" style="color: ${config.text_color};">Nilai Akhir</p>
+              </div>
+              <div class="card-shadow rounded-lg p-4 text-center" style="background: ${config.surface_color};">
+                <div class="text-2xl font-bold mb-1" style="color: #10b981;">${correctCount}</div>
+                <p class="text-xs" style="color: ${config.text_color};">Jawaban Benar</p>
+              </div>
+              <div class="card-shadow rounded-lg p-4 text-center" style="background: ${config.surface_color};">
+                <div class="text-2xl font-bold mb-1" style="color: #ef4444;">${totalQuestions - correctCount}</div>
+                <p class="text-xs" style="color: ${config.text_color};">Jawaban Salah</p>
+              </div>
+              <div class="card-shadow rounded-lg p-4 text-center" style="background: ${config.surface_color};">
+                <div class="text-2xl font-bold mb-1" style="color: ${config.secondary_action_color};">${Math.round((session.end_time - session.start_time) / 60000)}</div>
+                <p class="text-xs" style="color: ${config.text_color};">Menit</p>
+              </div>
+            </div>
+            
+            <div class="card-shadow rounded-lg p-6" style="background: ${config.surface_color};">
+              <h2 class="text-lg font-bold mb-4" style="color: ${config.text_color};">Rincian Jawaban</h2>
+              <div class="space-y-4 max-h-96 overflow-y-auto">
+                ${userQuestions.stage1.map((question, index) => {
+                  const userAnswer = answers['1-' + index];
+                  let isCorrect = false;
+                  let userAnswerText = 'Tidak dijawab';
+                  let correctAnswerText = '';
+                  
+                  if (question.type === 'multiple') {
+                    isCorrect = userAnswer === question.answer;
+                    if (userAnswer !== undefined) {
+                      userAnswerText = `${String.fromCharCode(65 + userAnswer)}. ${question.options[userAnswer]}`;
+                    }
+                    correctAnswerText = `${String.fromCharCode(65 + question.answer)}. ${question.options[question.answer]}`;
+                  } else if (question.type === 'complex') {
+                    isCorrect = userAnswer && Array.isArray(userAnswer) && 
+                               userAnswer.length === question.correctAnswers.length &&
+                               userAnswer.every(ans => question.correctAnswers.includes(ans));
+                    if (userAnswer && Array.isArray(userAnswer)) {
+                      userAnswerText = userAnswer.map(idx => `${String.fromCharCode(65 + idx)}. ${question.options[idx]}`).join(', ');
+                    }
+                    correctAnswerText = question.correctAnswers.map(idx => `${String.fromCharCode(65 + idx)}. ${question.options[idx]}`).join(', ');
+                  } else if (question.type === 'short') {
+                    isCorrect = userAnswer && userAnswer.toLowerCase().trim() === question.answer.toLowerCase().trim();
+                    userAnswerText = userAnswer || 'Tidak dijawab';
+                    correctAnswerText = question.answer;
+                  } else if (question.type === 'matching') {
+                    isCorrect = userAnswer && Array.isArray(userAnswer) && userAnswer.every((ans, idx) => ans === idx);
+                    if (userAnswer && Array.isArray(userAnswer)) {
+                      userAnswerText = userAnswer.map((ans, idx) => 
+                        ans !== null ? `${question.pairs[idx].left} → ${question.pairs[ans].right}` : `${question.pairs[idx].left} → Tidak dijawab`
+                      ).join('; ');
+                    }
+                    correctAnswerText = question.pairs.map(pair => `${pair.left} → ${pair.right}`).join('; ');
+                  }
+                  
+                  return `
+                    <div class="border rounded-lg p-4 ${isCorrect ? 'border-green-200 bg-green-50' : 'border-red-200 bg-red-50'}">
+                      <div class="flex items-start gap-3">
+                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm" style="background: ${isCorrect ? '#10b981' : '#ef4444'};">
+                          ${index + 1}
+                        </div>
+                        <div class="flex-1">
+                          <p class="font-semibold mb-2" style="color: ${config.text_color};">${question.question}</p>
+                          <div class="space-y-1 text-sm">
+                            <p><span class="font-semibold">Jawaban Siswa:</span> <span style="color: ${isCorrect ? '#10b981' : '#ef4444'};">${userAnswerText}</span></p>
+                            <p><span class="font-semibold">Jawaban Benar:</span> <span style="color: #10b981;">${correctAnswerText}</span></p>
+                          </div>
+                        </div>
+                        <div class="text-2xl">${isCorrect ? '✅' : '❌'}</div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderResult() {
+      const totalQuestions = userQuestions.stage1.length + userQuestions.stage2.length;
+      const answeredQuestions = Object.keys(userAnswers).length;
+      
+      return `
+        <div class="min-h-full flex items-center justify-center p-4" style="background: linear-gradient(135deg, ${config.background_color} 0%, #1e3a8a 100%);">
+          <div class="max-w-2xl w-full card-shadow rounded-lg p-8 text-center" style="background: ${config.surface_color};">
+            <div class="mb-6">
+              <div class="text-6xl mb-4">✅</div>
+              <h2 class="text-3xl font-bold mb-2" style="color: ${config.text_color};">Ujian Selesai!</h2>
+              <p class="text-lg" style="color: ${config.secondary_action_color};">Terima kasih telah mengerjakan ujian</p>
+            </div>
+            
+            <div class="space-y-4 mb-8">
+              <div class="flex justify-between py-3 border-b">
+                <span class="font-semibold" style="color: ${config.text_color};">Nama:</span>
+                <span style="color: ${config.text_color};">${currentUser.name}</span>
+              </div>
+              <div class="flex justify-between py-3 border-b">
+                <span class="font-semibold" style="color: ${config.text_color};">Kelas:</span>
+                <span style="color: ${config.text_color};">${currentUser.class}</span>
+              </div>
+              <div class="flex justify-between py-3 border-b">
+                <span class="font-semibold" style="color: ${config.text_color};">Total Soal:</span>
+                <span style="color: ${config.text_color};">${totalQuestions}</span>
+              </div>
+              <div class="flex justify-between py-3 border-b">
+                <span class="font-semibold" style="color: ${config.text_color};">Soal Terjawab:</span>
+                <span style="color: ${config.text_color};">${answeredQuestions}</span>
+              </div>
+              <div class="flex justify-between py-3 border-b">
+                <span class="font-semibold" style="color: ${config.text_color};">Waktu Pengerjaan:</span>
+                <span style="color: ${config.text_color};">${formatTime(parseInt(config.test_duration) * 60 - timeRemaining)}</span>
+              </div>
+            </div>
+            
+            <p class="text-lg font-semibold" style="color: ${config.text_color};">Hasil ujian akan diumumkan kemudian</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function downloadExcel() {
+      const completedSessions = allSessions.filter(session => session.completed);
+      
+      let csvContent = "No,Nama,Kelas,Nilai,Benar,Salah,Waktu (menit),Status,Tanggal\n";
+      
+      completedSessions.forEach((session, index) => {
+        const answers = JSON.parse(session.answers || '{}');
+        const correctCount = calculateCorrectAnswers(answers);
+        const totalQuestions = 40;
+        const wrongCount = totalQuestions - correctCount;
+        const duration = Math.round((session.end_time - session.start_time) / 60000);
+        const status = session.score >= 75 ? 'Lulus' : 'Tidak Lulus';
+        const date = new Date(session.end_time).toLocaleDateString('id-ID');
+        
+        csvContent += `${index + 1},"${session.username}","${session.class}",${session.score},${correctCount},${wrongCount},${duration},"${status}","${date}"\n`;
+      });
+      
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', `Rekap_Hasil_Ujian_${new Date().toISOString().split('T')[0]}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function renderApp() {
+      const app = document.getElementById('app');
+      
+      if (currentView === 'login') {
+        app.innerHTML = renderLogin();
+        document.getElementById('loginForm').addEventListener('submit', handleLogin);
+      } else if (currentView === 'confirmation') {
+        app.innerHTML = renderConfirmation();
+        document.getElementById('confirmBtn').addEventListener('click', handleConfirmation);
+      } else if (currentView === 'testInfo') {
+        app.innerHTML = renderTestInfo();
+        document.getElementById('startBtn').addEventListener('click', handleStartTest);
+      } else if (currentView === 'stageConfirmation') {
+        app.innerHTML = renderStageConfirmation(currentStage);
+        document.getElementById('startStageBtn').addEventListener('click', handleStartStage);
+      } else if (currentView === 'question') {
+        app.innerHTML = renderQuestion();
+        attachQuestionHandlers();
+      } else if (currentView === 'result') {
+        app.innerHTML = renderResult();
+      } else if (currentView === 'adminDashboard') {
+        app.innerHTML = renderAdminDashboard();
+        
+        // Admin dashboard event listeners
+        const downloadBtn = document.getElementById('downloadBtn');
+        if (downloadBtn) {
+          downloadBtn.addEventListener('click', downloadExcel);
+        }
+        
+        const logoutBtn = document.getElementById('logoutBtn');
+        if (logoutBtn) {
+          logoutBtn.addEventListener('click', () => {
+            currentUser = null;
+            currentView = 'login';
+            renderApp();
+          });
+        }
+        
+        // Detail buttons
+        document.querySelectorAll('.detail-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const sessionData = JSON.parse(e.target.dataset.session);
+            currentView = 'studentDetail';
+            currentSession = sessionData;
+            renderApp();
+          });
+        });
+      } else if (currentView === 'studentDetail') {
+        app.innerHTML = renderStudentDetail(currentSession);
+        
+        const backBtn = document.getElementById('backBtn');
+        if (backBtn) {
+          backBtn.addEventListener('click', () => {
+            currentView = 'adminDashboard';
+            renderApp();
+          });
+        }
+      }
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+      const errorMsg = document.getElementById('errorMessage');
+      
+      const user = validateLogin(username, password);
+      
+      if (user) {
+        currentUser = user;
+        currentView = 'confirmation';
+        renderApp();
+      } else {
+        errorMsg.textContent = 'Username dan Password tidak boleh kosong!';
+        errorMsg.classList.remove('hidden');
+      }
+    }
+
+    function handleConfirmation() {
+      if (currentUser.isAdmin) {
+        currentView = 'adminDashboard';
+      } else {
+        currentView = 'testInfo';
+      }
+      renderApp();
+    }
+
+    function handleStartTest() {
+      generateUserQuestions();
+      currentStage = 1;
+      currentView = 'stageConfirmation';
+      renderApp();
+    }
+
+    function handleStartStage() {
+      currentQuestionIndex = 0;
+      currentView = 'question';
+      if (currentStage === 1) {
+        timeRemaining = parseInt(config.test_duration) * 60;
+        startTimer();
+      }
+      renderApp();
+    }
+
+    function attachQuestionHandlers() {
+      const questions = currentStage === 1 ? userQuestions.stage1 : userQuestions.stage2;
+      const question = questions[currentQuestionIndex];
+      const key = currentStage + '-' + currentQuestionIndex;
+      
+      if (question.type === 'multiple' || question.type === 'survey') {
+        document.querySelectorAll('input[name="answer"]').forEach(radio => {
+          radio.addEventListener('change', (e) => {
+            userAnswers[key] = parseInt(e.target.value);
+          });
+        });
+      } else if (question.type === 'complex') {
+        document.querySelectorAll('input[name="answer"]').forEach(checkbox => {
+          checkbox.addEventListener('change', () => {
+            const selected = Array.from(document.querySelectorAll('input[name="answer"]:checked')).map(cb => parseInt(cb.value));
+            userAnswers[key] = selected;
+          });
+        });
+      } else if (question.type === 'matching') {
+        document.querySelectorAll('.matching-select').forEach(select => {
+          select.addEventListener('change', () => {
+            const answers = Array.from(document.querySelectorAll('.matching-select')).map(s => s.value ? parseInt(s.value) : null);
+            userAnswers[key] = answers;
+          });
+        });
+      } else if (question.type === 'short') {
+        document.getElementById('shortAnswer').addEventListener('input', (e) => {
+          userAnswers[key] = e.target.value;
+        });
+      }
+      
+      const prevBtn = document.getElementById('prevBtn');
+      if (prevBtn) {
+        prevBtn.addEventListener('click', () => {
+          if (currentQuestionIndex > 0) {
+            currentQuestionIndex--;
+            renderApp();
+          }
+        });
+      }
+      
+      const nextBtn = document.getElementById('nextBtn');
+      if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+          if (currentQuestionIndex < questions.length - 1) {
+            currentQuestionIndex++;
+            renderApp();
+          }
+        });
+      }
+      
+      const finishBtn = document.getElementById('finishBtn');
+      if (finishBtn) {
+        finishBtn.addEventListener('click', () => {
+          if (currentStage === 1) {
+            currentStage = 2;
+            currentView = 'stageConfirmation';
+          } else {
+            submitTest();
+          }
+          renderApp();
+        });
+      }
+      
+      const doubtBtn = document.getElementById('doubtBtn');
+      if (doubtBtn) {
+        doubtBtn.addEventListener('click', () => {
+          if (doubtQuestions.has(key)) {
+            doubtQuestions.delete(key);
+          } else {
+            doubtQuestions.add(key);
+          }
+          renderApp();
+        });
+      }
+      
+      const questionListBtn = document.getElementById('questionListBtn');
+      if (questionListBtn) {
+        questionListBtn.addEventListener('click', () => {
+          showQuestionList = true;
+          renderApp();
+        });
+      }
+      
+      const closeListBtn = document.getElementById('closeListBtn');
+      if (closeListBtn) {
+        closeListBtn.addEventListener('click', () => {
+          showQuestionList = false;
+          renderApp();
+        });
+      }
+      
+      document.querySelectorAll('.question-number').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          currentQuestionIndex = parseInt(e.target.dataset.index);
+          showQuestionList = false;
+          renderApp();
+        });
+      });
+    }
+
+    async function onConfigChange(newConfig) {
+      config = { ...config, ...newConfig };
+      
+      const body = document.body;
+      if (body) {
+        body.style.fontFamily = `${config.font_family || defaultConfig.font_family}, Arial, sans-serif`;
+      }
+      
+      renderApp();
+    }
+
+    // Initialize Data SDK
+    async function initializeApp() {
+      if (window.dataSdk) {
+        const result = await window.dataSdk.init(dataHandler);
+        if (!result.isOk) {
+          console.error('Failed to initialize Data SDK');
+        }
+      }
+      
+      // Initialize Element SDK
+      if (window.elementSdk) {
+        window.elementSdk.init({
+          defaultConfig,
+          onConfigChange,
+          mapToCapabilities: (config) => ({
+            recolorables: [
+              {
+                get: () => config.background_color || defaultConfig.background_color,
+                set: (value) => {
+                  config.background_color = value;
+                  window.elementSdk.setConfig({ background_color: value });
+                }
+              },
+              {
+                get: () => config.surface_color || defaultConfig.surface_color,
+                set: (value) => {
+                  config.surface_color = value;
+                  window.elementSdk.setConfig({ surface_color: value });
+                }
+              },
+              {
+                get: () => config.text_color || defaultConfig.text_color,
+                set: (value) => {
+                  config.text_color = value;
+                  window.elementSdk.setConfig({ text_color: value });
+                }
+              },
+              {
+                get: () => config.primary_action_color || defaultConfig.primary_action_color,
+                set: (value) => {
+                  config.primary_action_color = value;
+                  window.elementSdk.setConfig({ primary_action_color: value });
+                }
+              },
+              {
+                get: () => config.secondary_action_color || defaultConfig.secondary_action_color,
+                set: (value) => {
+                  config.secondary_action_color = value;
+                  window.elementSdk.setConfig({ secondary_action_color: value });
+                }
+              }
+            ],
+            borderables: [],
+            fontEditable: undefined,
+            fontSizeable: undefined
+          }),
+          mapToEditPanelValues: (config) => new Map([
+            ["school_name", config.school_name || defaultConfig.school_name],
+            ["test_title", config.test_title || defaultConfig.test_title],
+            ["subject_title", config.subject_title || defaultConfig.subject_title],
+            ["welcome_text", config.welcome_text || defaultConfig.welcome_text],
+            ["test_duration", config.test_duration || defaultConfig.test_duration]
+          ])
+        });
+      }
+      
+      renderApp();
+    }
+
+    initializeApp();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9994aa9675afdc40',t:'MTc2MjI2NTEyNy4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
